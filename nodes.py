@@ -245,7 +245,7 @@ def _make_clip_proxy(base_clip, table: LoadedEngramTable, cfg: dict[str, Any]):
                     mode=str(self.mosstard_cfg.get("mix_mode", "concat")),
                     strength=float(self.mosstard_cfg.get("strength", 1.0)),
                     bias_mapping=str(self.mosstard_cfg.get("bias_mapping", "linear")),
-                    length_comp=float(self.mosstard_cfg.get("length_comp", 0.0)),
+                    length_comp=float(self.mosstard_cfg.get("length_comp", 0.45)),
                 )
             return cond_list
 
@@ -266,6 +266,7 @@ def _make_clip_proxy(base_clip, table: LoadedEngramTable, cfg: dict[str, Any]):
                     mode=str(self.mosstard_cfg.get("mix_mode", "concat")),
                     strength=float(self.mosstard_cfg.get("strength", 1.0)),
                     bias_mapping=str(self.mosstard_cfg.get("bias_mapping", "linear")),
+                    length_comp=float(self.mosstard_cfg.get("length_comp", 0.45)),
                 )
                 out_d = dict(c_list[0][1])
                 out_d["cond"] = c_list[0][0]
@@ -360,6 +361,7 @@ class MossTardLoader:
             "strip_triggers": bool(strip_triggers),
             "fuzzy_threshold": float(fuzzy_threshold),
             "bias_mapping": "linear",
+            "length_comp": 0.45,
         }
 
         out_clip = clip
@@ -371,12 +373,16 @@ class MossTardLoader:
             info = (
                 f"MOSS-TARD v{(metadata or {}).get('mosstard.version', '1.0')} ({variant}) | "
                 f"{len(table.index.names):,d} artists (K={table.tokens_per_entry}, D={table.dim}) | "
-                f"mix={mix_mode} str={engram_strength:.2f}"
+                f"mix={mix_mode} str={engram_strength:.2f} len_comp=0.45"
             )
             log.info(info)
         else:
-            info = f"Loaded {unet_name} (no embedded engram table found; select engrams_override)"
+            info = (
+                f"[MOSS-TARD WARNING] '{unet_name}' has NO embedded engrams and engrams_override='{engrams_override}' — "
+                f"artist engrams are INACTIVE! Select a MossTard_v1_* checkpoint or pick MossTard_v1_engrams_only_bf16.safetensors in engrams_override."
+            )
             log.warning(info)
+            print(info, flush=True)
 
         return (model, out_clip, table, info)
 
@@ -404,7 +410,7 @@ class MossTardPromptEncode:
                 "external_table": (list_engram_sources(), {"default": "(embedded from loader)"}),
                 "enable_prompt_weights": ("BOOLEAN", {"default": False}),
                 "bias_mapping": (["linear", "log"], {"default": "linear"}),
-                "length_comp": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 2.0, "step": 0.05}),
+                "length_comp": ("FLOAT", {"default": 0.45, "min": 0.0, "max": 2.0, "step": 0.05}),
             },
         }
 
